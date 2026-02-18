@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CBT Pendidikan Pancasila - SDN 002 Sangatta Utara</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&family=Poppins:wght@400;600;700&display=swap');
+        
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: #f8fafc;
+            color: #1e293b;
+        }
+
+        .font-kids {
+            font-family: 'Fredoka', sans-serif;
+        }
+
+        .soal-card {
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.05);
+        }
+
+        .number-box {
+            width: 42px;
+            height: 42px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            border-radius: 12px;
+            font-weight: 700;
+            transition: all 0.2s ease;
+        }
+
+        .number-unanswered { background-color: #f1f5f9; color: #94a3b8; border: 2px solid #e2e8f0; }
+        .number-answered { background-color: #22c55e; color: white; border: 2px solid #16a34a; }
+        .number-doubt { background-color: #facc15; color: #854d0e; border: 2px solid #eab308; }
+        .number-active { border: 3px solid #3b82f6; transform: scale(1.1); box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3); }
+
+        @keyframes pulse-red {
+            0%, 100% { background-color: #ef4444; }
+            50% { background-color: #b91c1c; }
+        }
+
+        .timer-warning {
+            animation: pulse-red 1s infinite;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Admin Password Modal -->
+    <div id="adminModal" class="fixed inset-0 bg-black/50 hidden z-[100] flex items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-white rounded-3xl p-8 w-full max-w-sm shadow-2xl">
+            <h3 class="text-xl font-bold mb-2 text-slate-800">Akses Admin</h3>
+            <p class="text-sm text-slate-500 mb-6">Masukkan kata sandi untuk melihat rekap nilai.</p>
+            <input type="password" id="adminPass" placeholder="Kata Sandi" class="w-full p-4 border-2 border-slate-100 rounded-2xl mb-4 focus:border-blue-500 outline-none font-bold">
+            <div id="adminError" class="text-red-500 text-sm font-bold mb-4 hidden text-center">Password Salah!</div>
+            <div class="flex gap-3">
+                <button onclick="closeAdminModal()" class="flex-1 py-3 bg-slate-100 text-slate-600 rounded-xl font-bold hover:bg-slate-200 transition-colors">Batal</button>
+                <button onclick="loginAdmin()" class="flex-1 py-3 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 shadow-lg shadow-blue-200 transition-all">Masuk</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Beranda -->
+    <div id="homeView" class="flex-1 flex flex-col items-center justify-center p-6 text-center">
+        <button onclick="openAdminModal()" class="fixed top-6 right-6 bg-white/80 backdrop-blur px-6 py-2.5 rounded-full border shadow-sm font-bold text-slate-600 hover:bg-white hover:shadow-md transition-all flex items-center gap-2">
+            ⚙️ Admin
+        </button>
+
+        <div class="max-w-2xl w-full bg-white rounded-[2.5rem] p-8 md:p-12 soal-card border-b-[10px] border-blue-600">
+            <h1 class="text-3xl md:text-4xl font-black text-blue-900 mb-2 font-kids uppercase tracking-tight">PENDIDIKAN PANCASILA</h1>
+            <p class="text-xl text-blue-500 font-bold mb-10">LATIHAN USP SDN 002 SANGATTA UTARA</p>
+            
+            <div class="space-y-5 text-left mb-10">
+                <div>
+                    <label class="block text-sm font-bold text-slate-400 mb-2 ml-1 uppercase tracking-widest">Nama Lengkap</label>
+                    <input type="text" id="studentName" placeholder="Ketik nama kamu..." class="w-full p-5 bg-slate-50 border-2 border-slate-100 rounded-2xl focus:border-blue-500 outline-none transition-all text-lg font-semibold">
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-slate-400 mb-2 ml-1 uppercase tracking-widest">Kelas</label>
+                    <input type="text" id="studentClass" placeholder="Contoh: 6A" class="w-full p-5 bg-slate-50 border-2 border-slate-100 rounded-2xl focus:border-blue-500 outline-none transition-all text-lg font-semibold">
+                </div>
+            </div>
+
+            <button onclick="startExam()" class="w-full py-6 bg-orange-500 hover:bg-orange-600 text-white rounded-[2rem] text-2xl font-black shadow-[0_8px_0_0_#c2410c] active:shadow-none active:translate-y-2 transition-all">
+                MULAI UJIAN
+            </button>
+
+            <p class="mt-10 text-slate-400 font-medium text-sm">Developer: Hildegardis Septianita</p>
+        </div>
+    </div>
+
+    <!-- Exam View -->
+    <div id="examView" class="hidden flex-1 flex flex-col">
+        <header class="bg-white border-b px-6 py-4 flex items-center justify-between sticky top-0 z-50">
+            <div class="flex items-center gap-4">
+                <div id="timerDisplay" class="px-5 py-2 bg-slate-900 text-white rounded-2xl font-black text-xl flex items-center gap-2 transition-colors duration-500">
+                    <span id="timerText">120:00</span>
+                </div>
+                <div class="hidden md:block">
+                    <p id="displayIdentity" class="text-xs font-bold text-slate-400 uppercase tracking-widest"></p>
+                </div>
+            </div>
+            <button onclick="toggleGrid()" class="px-5 py-2 bg-blue-100 text-blue-700 rounded-2xl font-bold flex items-center gap-2 hover:bg-blue-200 transition-all">
+                📂 Daftar Soal
+            </button>
+        </header>
+
+        <div id="questionGrid" class="hidden bg-white border-b p-8 grid grid-cols-5 sm:grid-cols-10 gap-3 max-h-[400px] overflow-y-auto"></div>
+
+        <main class="flex-1 p-4 md:p-8 flex flex-col items-center">
+            <div id="questionContainer" class="max-w-4xl w-full bg-white rounded-[2.5rem] p-8 md:p-12 soal-card border-b-4 border-slate-100">
+                <div class="flex justify-between items-center mb-8">
+                    <span id="questionTypeLabel" class="px-5 py-1.5 bg-blue-50 text-blue-600 rounded-full text-xs font-bold uppercase tracking-[0.2em]">Pilihan Ganda</span>
+                    <span id="questionNumberLabel" class="text-slate-300 font-black text-2xl">01</span>
+                </div>
+
+                <div id="questionText" class="text-xl md:text-2xl text-slate-800 mb-10 leading-relaxed font-bold whitespace-pre-wrap"></div>
+
+                <div id="optionsContainer" class="space-y-4"></div>
+
+                <div id="essayContainer" class="hidden">
+                    <textarea id="essayInput" placeholder="Tulis jawaban lengkapmu di sini..." class="w-full h-64 p-6 bg-slate-50 border-2 border-slate-100 rounded-[2rem] focus:border-blue-500 outline-none text-xl leading-relaxed font-medium shadow-inner"></textarea>
+                </div>
+            </div>
+
+            <div class="max-w-4xl w-full mt-10 flex flex-wrap gap-4 justify-between items-center px-4 mb-12">
+                <button id="prevBtn" onclick="prevQuestion()" class="px-8 py-5 bg-slate-200 text-slate-600 rounded-[1.5rem] font-bold flex items-center gap-2 hover:bg-slate-300 transition-all">← Kembali</button>
+                <button id="doubtBtn" onclick="markDoubt()" class="px-8 py-5 bg-yellow-100 text-yellow-700 rounded-[1.5rem] font-bold border-2 border-transparent transition-all">❓ Ragu-Ragu</button>
+                <button id="nextBtn" onclick="nextQuestion()" class="px-12 py-5 bg-blue-600 text-white rounded-[1.5rem] font-bold flex items-center gap-2 hover:bg-blue-700 transition-all shadow-lg shadow-blue-200">Selanjutnya →</button>
+                <button id="finishBtn" onclick="confirmFinish()" class="hidden px-12 py-5 bg-green-600 text-white rounded-[1.5rem] font-black text-xl hover:bg-green-700 transition-all shadow-lg shadow-green-200">SELESAI</button>
+            </div>
+        </main>
+    </div>
+
+    <!-- Finish Modal -->
+    <div id="finishModal" class="fixed inset-0 bg-black/60 hidden z-[100] flex items-center justify-center p-4">
+        <div class="bg-white rounded-[3rem] p-10 w-full max-w-md text-center">
+            <div class="text-7xl mb-6">🏁</div>
+            <h3 class="text-3xl font-black text-slate-800 mb-3 font-kids">Sudah Selesai?</h3>
+            <p class="text-slate-500 mb-10 text-lg">Periksa kembali jawabanmu sebelum mengumpulkan. Kamu tidak bisa mengubah jawaban setelah ini.</p>
+            <div class="flex flex-col gap-4">
+                <button onclick="submitExam()" class="w-full py-5 bg-green-600 text-white rounded-2xl font-black text-xl shadow-[0_6px_0_0_#166534] active:shadow-none active:translate-y-1">KIRIM JAWABAN</button>
+                <button onclick="document.getElementById('finishModal').classList.add('hidden')" class="w-full py-5 bg-slate-100 text-slate-500 rounded-2xl font-bold">Kembali Cek Soal</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Result View -->
+    <div id="resultView" class="hidden flex-1 flex flex-col items-center justify-center p-6 text-center">
+        <div class="max-w-xl w-full bg-white rounded-[3rem] p-12 soal-card border-b-[12px] border-green-500">
+            <div id="resultEmoji" class="text-8xl mb-6">🏆</div>
+            <h1 class="text-3xl font-black text-slate-800 mb-2 font-kids">KERJA BAGUS!</h1>
+            <p id="resultName" class="text-xl font-bold text-blue-600 mb-8 uppercase tracking-widest"></p>
+            <div class="bg-slate-50 rounded-[2.5rem] p-8 mb-10 border-2 border-dashed border-slate-200">
+                <p class="text-sm font-bold text-slate-400 uppercase tracking-widest mb-2">Nilai Akhir</p>
+                <h2 id="finalScore" class="text-8xl font-black text-slate-800">0</h2>
+            </div>
+            <p id="motivationText" class="text-xl text-slate-600 italic mb-10 px-4"></p>
+            <button onclick="location.reload()" class="w-full py-5 bg-blue-600 text-white rounded-2xl font-black text-lg shadow-xl shadow-blue-100">Selesai & Keluar</button>
+        </div>
+    </div>
+
+    <!-- Admin View -->
+    <div id="adminView" class="hidden flex-1 p-8 bg-slate-50 overflow-y-auto">
+        <div class="max-w-6xl mx-auto">
+            <div class="flex justify-between items-center mb-10">
+                <h1 class="text-3xl font-black text-slate-900 font-kids">REKAP NILAI SISWA</h1>
+                <div class="flex gap-4">
+                    <button onclick="downloadExcel()" class="px-6 py-3 bg-green-600 text-white rounded-xl font-bold flex items-center gap-2 hover:bg-green-700">📥 Excel</button>
+                    <button onclick="logoutAdmin()" class="px-6 py-3 bg-slate-900 text-white rounded-xl font-bold hover:bg-slate-800">Keluar</button>
+                </div>
+            </div>
+            <div class="bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden">
+                <table class="w-full text-left">
+                    <thead class="bg-slate-900 text-white">
+                        <tr>
+                            <th class="p-5 font-bold uppercase text-xs tracking-widest">Nama Siswa</th>
+                            <th class="p-5 font-bold uppercase text-xs tracking-widest">Kelas</th>
+                            <th class="p-5 font-bold uppercase text-xs tracking-widest">Skor</th>
+                            <th class="p-5 font-bold uppercase text-xs tracking-widest">Waktu Selesai</th>
+                            <th class="p-5 font-bold uppercase text-xs tracking-widest">Indikasi Curang</th>
+                        </tr>
+                    </thead>
+                    <tbody id="adminTableBody">
+                        <!-- Data will be injected here -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Database Soal
+        const questions = [
+            { type: 'pg', text: 'Andi dan Budi sedang berjalan pulang sekolah ketika mereka melihat seorang kakek yang kesulitan menyeberang jalan karena arus lintas yang padat. Budi teringat pesan ibunya bahwa menolong sesama adalah perintah Tuhan yang harus dijalankan. Tanpa ragu, mereka membantu kakek tersebut.\n\nTindakan menolong kakek (kemanusiaan) yang didasari oleh keyakinan terhadap perintah Tuhan menunjukkan bahwa...', options: ['Sila pertama dan kedua adalah dua hal yang tidak perlu dikaitkan.', 'Menolong orang tua hanya dilakukan jika ada guru yang melihat.', 'Sila pertama melandasi dan menjiwai nilai kemanusiaan pada sila kedua.', 'Nilai kemanusiaan lebih utama dibandingkan nilai ketuhanan.'], answer: 2 },
+            { type: 'pg', text: 'Warga desa sedang melakukan musyawarah untuk menentukan siapa saja yang berhak menerima bantuan sosial secara adil. Dalam proses tersebut, setiap warga diberikan kesempatan menyampaikan pendapat agar bantuan tepat sasaran.\n\nHubungan antara Sila ke-2 dan Sila ke-4 dalam kegiatan tersebut adalah...', options: ['Menghargai martabat dan hak setiap manusia merupakan dasar dalam pengambilan keputusan bersama.', 'Musyawarah sebaiknya hanya diikuti oleh warga yang setuju dengan usulan pemerintah saja.', 'Menghargai orang lain hanya perlu dilakukan saat kita membutuhkan bantuan mereka.', 'Keputusan harus diambil oleh pemimpin tanpa perlu mendengarkan pendapat warga.'], answer: 0 },
+            { type: 'pg', text: 'Pemerintah Indonesia saat ini gencar membangun infrastruktur tidak hanya di Pulau Jawa, tetapi juga di Papua, Kalimantan, hingga pelosok Sumatera agar kesejahteraan merata.\n\nJika keadilan sosial (Sila ke-5) terpenuhi di seluruh wilayah Indonesia, maka dampak positifnya terhadap Sila ke-3 adalah...', options: ['Masyarakat akan menjadi manja karena semua difasilitasi pemerintah.', 'Persatuan bangsa akan semakin kokoh karena tidak ada kecemburuan antarwilayah.', 'Pembangunan di Pulau Jawa akan terhenti dan berpindah ke daerah lain saja.', 'Negara akan kekurangan biaya untuk memelihara persatuan wilayah.'], answer: 1 },
+            { type: 'pg', text: 'Di kelas 6 SD Nusantara, terdapat siswa yang berasal dari berbagai daerah seperti Made (Bali), Siti (Jawa), dan Lukas (Papua). Meskipun mereka memiliki perbedaan logat bicara dan latar belakang budaya, mereka tetap bekerja sama menghias kelas dalam rangka menyambut HUT RI.\n\nNilai persatuan yang tampak dari perilaku siswa di atas adalah...', options: ['Memilih teman kelompok yang berasal dari daerah yang sama.', 'Bekerja sama dengan kompak dan menghargai keragaman sebagai kekayaan bangsa.', 'Mengerjakan tugas bagiannya sendiri tanpa mau tahu urusan anggota kelompok lain.', 'Menganggap logat bicara teman yang berbeda sebagai hal yang lucu.'], answer: 1 },
+            { type: 'pg', text: 'Pancasila berfungsi sebagai kompas atau pedoman agar bangsa Indonesia tidak kehilangan arah di tengah arus globalisasi dan perubahan zaman.\n\nHal ini berarti Pancasila berfungsi sebagai...', options: ['Simbol kenegaraan yang hanya dipasang di dinding.', 'Pandangan hidup bangsa dalam bersikap dan bertindak sehari-hari.', 'Aturan tertulis yang hanya berlaku bagi pegawai pemerintahan.', 'Dokumen sejarah yang cukup disimpan di dalam museum.'], answer: 1 },
+            { type: 'pg', text: 'Para relawan bencana alam rela menempuh medan yang berat demi memberikan bantuan makanan dan kesehatan gratis kepada para korban tanpa membeda-bedakan suku.\n\nTindakan ini merupakan perwujudan Pancasila sebagai pandangan hidup karena...', options: ['Menunjukkan bahwa menjadi relawan adalah cara untuk menjadi terkenal.', 'Mengutamakan nilai kemanusiaan dan keberadaban di atas kepentingan pribadi.', 'Membuktikan bahwa pelayanan kesehatan adalah bisnis yang menguntungkan.', 'Hanya ingin membantu orang yang memiliki identitas yang sama.'], answer: 1 },
+            { type: 'pg', text: 'Perkembangan teknologi membuat informasi menyebar sangat cepat. Namun, seringkali muncul berita bohong (hoax) yang berisi kebencian terhadap kelompok agama tertentu.\n\nSebagai siswa yang mengamalkan Pancasila, langkah terbaik dalam menyikapi hal tersebut adalah...', options: ['Ikut membagikan informasi agar teman-teman waspada.', 'Menghapus akun media sosial agar tidak terpapar berita.', 'Meneliti kebenaran informasi dan tidak ikut menyebarkan kebencian.', 'Mengomentari informasi tersebut dengan kata-kata kasar.'], answer: 2 },
+            { type: 'pg', text: 'Di sebuah lingkungan RT, akan diadakan pembangunan pos keamanan. Terjadi perbedaan pendapat soal lokasi pembangunan.\n\nSolusi yang paling tepat berdasarkan nilai kerakyatan Pancasila adalah...', options: ['Mengadakan rapat warga untuk mendiskusikan letak strategis melalui musyawarah.', 'Membangun dua pos sekaligus meskipun dana terbatas.', 'Meminta warga yang tidak setuju untuk diam saja agar pembangunan cepat selesai.', 'Menunda pembangunan selamanya sampai semua orang memiliki pendapat yang sama.'], answer: 0 },
+            { type: 'pg', text: 'Riko merasa kecewa karena tempat tujuan perpisahan kelas yang dipilihnya kalah dalam pemungutan suara (voting) kelas.\n\nTindakan kedewasaan yang mencerminkan musyawarah adalah...', options: ['Tetap menghargai hasil keputusan bersama dan ikut menyukseskan acara tersebut.', 'Tidak mau ikut pergi saat acara perpisahan berlangsung.', 'Mencoba menghasut teman untuk membatalkan keputusan tersebut.', 'Meminta guru memaksakan pendapat Riko karena ia adalah juara kelas.'], answer: 0 },
+            { type: 'pg', text: 'Setelah melalui diskusi yang panjang, seluruh siswa di kelas akhirnya setuju Siti menjadi ketua kelas tanpa ada yang merasa terpaksa.\n\nSiti terpilih secara mufakat. Yang dimaksud dengan "mufakat" adalah...', options: ['Keputusan diambil karena Siti adalah orang yang paling pintar.', 'Kondisi di mana semua orang setuju tanpa terpaksa setelah diskusi.', 'Siti dipilih langsung oleh guru kelas.', 'Siti memenangkan pemungutan suara secara tertutup.'], answer: 1 },
+            { type: 'pg', text: 'Dono menawarkan bantuan untuk membawakan buku-buku Ibu Guru yang sedang kepayahan membawa banyak barang ke kantor.\n\nPerilaku Dono merupakan contoh penerapan...', options: ['Norma Hukum.', 'Norma Kesopanan.', 'Norma Agama.', 'Norma Kesusilaan.'], answer: 1 },
+            { type: 'pg', text: 'Di Desa Makmur, setiap anak muda yang lewat di depan orang yang lebih tua harus membungkukkan badan dan mengucapkan kata "permisi".\n\nHal ini merupakan perwujudan dari...', options: ['Norma Hukum.', 'Norma Kesopanan.', 'Norma Agama.', 'Norma Kesusilaan.'], answer: 1 },
+            { type: 'pg', text: 'Sekolah menetapkan aturan bahwa setiap hari Senin siswa wajib mengikuti upacara bendera dengan memakai atribut lengkap (topi, dasi, dan ikat pinggang).\n\nMakna dari aturan sekolah tersebut adalah...', options: ['Mempersulit siswa saat cuaca panas.', 'Melatih kedisiplinan dan rasa cinta tanah air siswa.', 'Memberi keuntungan bagi koperasi sekolah yang menjual atribut.', 'Agar terlihat paling tertib dibandingkan sekolah lain.'], answer: 1 },
+            { type: 'pg', text: 'Lani memiliki fasilitas belajar yang lengkap di kamarnya. Namun, ia sering membiarkan lampu belajar dan kipas angin menyala meskipun sudah tidak digunakan.\n\nTindakan Lani menunjukkan bahwa ia...', options: ['Sudah menjalankan hak tapi belum melaksanakan kewajiban hemat energi.', 'Sudah melaksanakan kewajiban sebagai anak yang rajin belajar.', 'Tidak perlu diingatkan karena orang tuanya mampu membayar tagihan listrik.', 'Berhak melakukan apapun terhadap barang milik pribadinya.'], answer: 0 },
+            { type: 'pg', text: 'Seorang pemuda tertangkap tangan membuang sampah ke sungai. Ia ditegur oleh warga sekitar hingga ia merasa sangat malu atas perbuatannya.\n\nSanksi berupa rasa malu yang dialami pemuda tersebut berasal dari pelanggaran...', options: ['Norma Hukum.', 'Norma Agama.', 'Norma Kesopanan dan Kesusilaan.', 'Norma Kebiasaan.'], answer: 2 },
+            { type: 'pg', text: 'Ayah Andri mendapatkan surat tilang dari polisi karena lupa menyalakan lampu utama sepeda motornya saat berkendara di siang hari.\n\nHal ini membuktikan bahwa...', options: ['Polisi selalu mencari-cari kesalahan warga.', 'Setiap pelanggaran norma hukum akan mendapatkan sanksi yang tegas.', 'Ayah Andri adalah orang yang tidak sopan di jalan raya.', 'Norma hukum tidak berlaku bagi mereka yang memiliki teman polisi.'], answer: 1 },
+            { type: 'pg', text: 'Manakah di bawah ini yang termasuk kewajiban seorang warga negara?', options: ['Mendapatkan perlindungan keamanan dari negara.', 'Menikmati fasilitas umum yang disediakan pemerintah.', 'Membayar pajak dan menaati peraturan perundang-undangan.', 'Memperoleh pendidikan dasar secara gratis.'], answer: 2 },
+            { type: 'pg', text: 'Perwujudan bela negara bagi seorang pelajar SD yang paling tepat adalah...', options: ['Ikut memanggul senjata di perbatasan.', 'Menjaga kebersihan lingkungan sekolah dan belajar dengan giat.', 'Melaporkan teman yang tidak suka menghafal Pancasila.', 'Membeli barang-barang mewah dari luar negeri.'], answer: 1 },
+            { type: 'pg', text: 'Keberagaman mata pencaharian di pasar (ada pedagang sayur, nelayan, pengrajin) menunjukkan bahwa...', options: ['Masyarakat kita masih tertinggal dalam ekonomi.', 'Setiap profesi saling membutuhkan untuk memenuhi kebutuhan hidup.', 'Pekerjaan nelayan lebih berat daripada pedagang sayur.', 'Perbedaan pekerjaan sering menyebabkan permusuhan.'], answer: 1 },
+            { type: 'pg', text: 'Toni yang berasal dari suku Batak memiliki gaya bicara yang lantang, sedangkan Bimo dari suku Jawa berbicara dengan sangat lembut. Mereka tergabung dalam satu tim cerdas cermat.\n\nSikap yang sesuai dengan semboyan Bhinneka Tunggal Ika adalah...', options: ['Bimo harus mengikuti cara bicara Toni yang keras.', 'Toni harus diam saja agar tidak menakuti Bimo.', 'Saling menghargai karakter masing-masing demi tujuan kemenangan tim.', 'Meminta guru mengganti pasangan yang sesuku saja.'], answer: 2 },
+            { type: 'pg', text: 'Upacara adat Pelas Tanah di Kutai Timur bertujuan sebagai bentuk syukur dan permohonan keselamatan kepada Tuhan.\n\nMakna penting dari pelestarian upacara tersebut adalah...', options: ['Menunjukkan kekuatan gaib daerah.', 'Menjaga identitas budaya lokal sebagai kekayaan nasional.', 'Mewajibkan pendatang untuk mengikuti ritual tersebut.', 'Bersaing dengan budaya asing yang masuk ke Indonesia.'], answer: 1 },
+            { type: 'pg', text: 'Bangunan tempat ibadah bagi umat Hindu disebut...', options: ['Masjid', 'Gereja', 'Pura', 'Vihara'], answer: 2 },
+            { type: 'pg', text: 'Tradisi pembakaran jenazah yang dikenal dengan nama "Ngaben" berasal dari daerah...', options: ['Kalimantan Timur', 'Sulawesi Utara', 'Bali', 'Jawa Tengah'], answer: 2 },
+            { type: 'pg', text: 'Sikap toleransi yang tepat dilakukan Budi (beragama Islam) ketika Komang (beragama Hindu) sedang merayakan Hari Raya Nyepi di lingkungannya adalah...', options: ['Mengajak Komang bermain bola di lapangan.', 'Tidak menyalakan radio atau musik dengan suara keras.', 'Meminta Komang untuk ikut merayakan Lebaran saja.', 'Menyuruh Komang untuk tetap di pura saja.'], answer: 1 },
+            { type: 'pg', text: 'Warga muslim ikut membantu mengatur lalu lintas di sekitar gereja saat umat Kristiani merayakan Natal. Hal ini menunjukkan...', options: ['Rasa takut warga terhadap peraturan.', 'Kerja sama dan kerukunan antarumat beragama.', 'Warga sedang mencari bayaran tambahan.', 'Paksaan dari pemerintah setempat.'], answer: 1 },
+            { type: 'pg', text: 'Terjadi perdebatan di desa mengenai penggunaan lapangan untuk latihan menari tradisional atau untuk pertandingan futsal anak muda.\n\nLangkah penyelesaian yang paling tepat adalah...', options: ['Melarang kedua kegiatan tersebut dilakukan di lapangan.', 'Menyerahkan urusan tersebut kepada pihak kepolisian.', 'Bermusyawarah untuk menyusun jadwal penggunaan lapangan secara bergantian.', 'Mengutamakan kelompok yang memiliki anggota warga asli daerah saja.'], answer: 2 },
+            { type: 'pg', text: 'Ibukota Provinsi tempat Kabupaten Kutai Timur berada adalah...', options: ['Balikpapan', 'Samarinda', 'Bontang', 'Tenggarong'], answer: 1 },
+            { type: 'pg', text: 'Tujuan utama adanya kantor Disdukcapil di tingkat kabupaten adalah...', options: ['Mengawasi gerak-gerik warga.', 'Mendekatkan pelayanan administrasi kependudukan (KK, KTP) agar lebih mudah.', 'Mengumpulkan data untuk kepentingan politik.', 'Mencari keuntungan dari biaya administrasi.'], answer: 1 },
+            { type: 'pg', text: 'Provinsi Banten merupakan hasil pemekaran dari wilayah...', options: ['Jawa Tengah', 'Jawa Barat', 'DKI Jakarta', 'Lampung'], answer: 1 },
+            { type: 'pg', text: 'Berapakah jumlah provinsi di Indonesia pada awal kemerdekaan (berdasarkan hasil sidang PPKI 19 Agustus 1945)?', options: ['5 Provinsi', '8 Provinsi', '12 Provinsi', '34 Provinsi'], answer: 1 },
+            { type: 'pg', text: 'Provinsi yang memiliki ciri khas Jembatan Ampera dan makanan Pempek adalah...', options: ['Lampung', 'Sumatera Barat', 'Sumatera Selatan', 'Jambi'], answer: 2 },
+            { type: 'pg', text: 'Rumah adat khas Kalimantan Timur yang berbentuk panggung panjang dan dihuni oleh banyak keluarga Dayak disebut...', options: ['Rumah Betang', 'Rumah Lamin', 'Rumah Joglo', 'Rumah Gadang'], answer: 1 },
+            { type: 'pg', text: 'Kerajaan Kutai Martadipura yang terletak di Kalimantan Timur dipimpin oleh raja yang sangat terkenal karena kedermawanannya, yaitu...', options: ['Hayam Wuruk', 'Mulawarman', 'Purnawarman', 'Ken Arok'], answer: 1 },
+            { type: 'pg', text: 'Saluran air di depan sekolah tersumbat oleh sampah plastik. Hal ini menyebabkan genangan air saat hujan.\n\nTindakan yang paling tepat dilakukan oleh siswa adalah...', options: ['Menunggu dinas kebersihan datang membersihkan.', 'Melakukan kerja bakti bersama teman-teman untuk membersihkannya.', 'Meminta libur sekolah karena jalanan becek.', 'Menyalahkan penjaga sekolah yang kurang rajin.'], answer: 1 },
+            { type: 'pg', text: 'Dampak negatif jika budaya gotong royong di lingkungan masyarakat mulai hilang adalah...', options: ['Masyarakat menjadi lebih kaya dan mandiri.', 'Hubungan silaturahmi renggang dan rasa peduli terhadap sesama berkurang.', 'Lingkungan akan tetap bersih karena warga membayar petugas.', 'Pemerintah tidak perlu lagi memberikan bantuan sosial.'], answer: 1 },
+            { type: 'pg', text: 'Manfaat gotong royong membersihkan taman perumahan selain membuat lingkungan asri adalah...', options: ['Membebani warga dengan pekerjaan tambahan.', 'Mempererat kerukunan dan tali persaudaraan antarwarga.', 'Sebagai ajang untuk pamer peralatan kebersihan.', 'Membuat warga menjadi mudah sakit.'], answer: 1 },
+            { type: 'pg', text: 'Nilai utama yang terkandung dalam kegiatan gotong royong membantu tetangga membangun rumah tanpa mengharap imbalan adalah...', options: ['Persaingan', 'Keikhlasan dan Kekeluargaan', 'Keuntungan Finansial', 'Kepentingan Golongan'], answer: 1 },
+            { type: 'pg', text: 'Siswa yang membiasakan diri membuang piring kotor di kantin ke tempat yang disediakan menunjukkan tanggung jawab terhadap...', options: ['Diri sendiri agar terlihat rajin.', 'Kebersihan dan ketertiban fasilitas umum sekolah.', 'Pedagang kantin agar dagangannya laku.', 'Ketakutan terhadap hukuman guru piket.'], answer: 1 },
+            { type: 'pg', text: 'Keluarga Andi sedang berbeda pendapat mengenai jenis tanaman yang akan ditanam di taman rumah.\n\nLangkah yang sesuai dengan musyawarah di lingkungan keluarga adalah...', options: ['Mengikuti keinginan Ayah saja karena Ayah kepala keluarga.', 'Duduk bersama dan mendengarkan usulan semua anggota keluarga untuk mufakat.', 'Membatalkan rencana renovasi taman.', 'Membiarkan taman tetap gersang dan tidak ditanami.'], answer: 1 },
+            { type: 'pg', text: 'Ibu sedang memasak di dapur, Ayah baru pulang kerja dan tampak lelah, sementara Adik sedang mengerjakan PR. Sebagai anak tertua, tindakan yang paling bertanggung jawab adalah...', options: ['Meminta Ibu untuk cepat menyajikan makanan.', 'Membantu Ibu di dapur atau menyajikan minum untuk Ayah.', 'Masuk ke kamar dan bermain game di ponsel.', 'Menyuruh Adik berhenti belajar agar rumah tidak berisik.'], answer: 1 },
+            { type: 'uraian', text: 'Piket kelas adalah salah satu bentuk gotong royong di sekolah. Jelaskan 3 nilai kebersamaan yang bisa kamu dapatkan dari kegiatan piket kelas beserta manfaat nyatanya bagi kenyamanan belajar!', keywords: ['tanggung jawab', 'kerja sama', 'disiplin', 'nyaman', 'bersih'] },
+            { type: 'uraian', text: 'Norma hukum dibuat untuk menciptakan ketertiban. Jelaskan apa dampak negatif yang terjadi jika seseorang terbiasa melawan arus lalu lintas, baik bagi diri sendiri maupun bagi orang lain!', keywords: ['kecelakaan', 'bahaya', 'tilang', 'macet', 'nyawa'] },
+            { type: 'uraian', text: 'Toleransi adalah kunci persatuan dalam keragaman agama. Berikan 2 contoh tindakan nyata yang bisa kamu lakukan untuk menghormati teman yang sedang menjalankan ibadah puasa atau merayakan hari besar agamanya!', keywords: ['menghormati', 'selamat', 'tidak makan', 'tenang', 'menghargai'] },
+            { type: 'uraian', text: 'Indonesia terdiri dari banyak provinsi yang memiliki keunikan. Sebutkan Provinsi tempat tinggalmu saat ini, Ibukotanya, dan 1 ciri khas daerah (bisa berupa makanan, tarian, atau bangunan) yang paling terkenal! (Gunakan Kalimantan Timur sebagai referensi)', keywords: ['kalimantan timur', 'samarinda', 'lamin', 'hudoq', 'amplang'] },
+            { type: 'uraian', text: 'Lingkungan yang bersih dan aman adalah dambaan setiap orang. Sebutkan 3 contoh kegiatan gotong royong yang bisa dilakukan oleh warga di lingkungan RT/RW untuk mewujudkan tempat tinggal yang aman dari pencurian dan bebas dari banjir!', keywords: ['ronda', 'siskamling', 'selokan', 'parit', 'musyawarah'] }
+        ];
+
+        let currentIdx = 0;
+        let answers = new Array(questions.length).fill(null);
+        let doubtStatus = new Array(questions.length).fill(false);
+        let timeRemaining = 120 * 60;
+        let timerInterval;
+        let cheatCount = 0;
+        // Gunakan key berbeda untuk memastikan data fresh
+        let examResults = JSON.parse(localStorage.getItem('usp_results_v1') || '[]');
+
+        function openAdminModal() {
+            const modal = document.getElementById('adminModal');
+            modal.classList.remove('hidden');
+            document.getElementById('adminPass').value = '';
+            document.getElementById('adminError').classList.add('hidden');
+            document.getElementById('adminPass').focus();
+        }
+
+        function closeAdminModal() {
+            document.getElementById('adminModal').classList.add('hidden');
+        }
+
+        function loginAdmin() {
+            const pass = document.getElementById('adminPass').value;
+            const errorLabel = document.getElementById('adminError');
+            
+            if (pass === 'admin123') {
+                errorLabel.classList.add('hidden');
+                document.getElementById('adminModal').classList.add('hidden');
+                document.getElementById('homeView').classList.add('hidden');
+                document.getElementById('adminView').classList.remove('hidden');
+                renderAdminTable();
+            } else {
+                errorLabel.classList.remove('hidden');
+            }
+        }
+
+        function renderAdminTable() {
+            const body = document.getElementById('adminTableBody');
+            body.innerHTML = '';
+            
+            if (examResults.length === 0) {
+                body.innerHTML = `<tr><td colspan="5" class="p-10 text-center text-slate-400 font-medium">Belum ada data nilai terkumpul.</td></tr>`;
+                return;
+            }
+
+            examResults.forEach(r => {
+                const row = document.createElement('tr');
+                row.className = "border-b border-slate-50 hover:bg-slate-50 transition-colors";
+                row.innerHTML = `
+                    <td class="p-5 font-bold text-slate-700">${r.name}</td>
+                    <td class="p-5">${r.class}</td>
+                    <td class="p-5 font-black text-blue-600 text-lg">${r.score}</td>
+                    <td class="p-5 text-slate-400 text-sm">${r.time}</td>
+                    <td class="p-5">
+                        <span class="${r.cheat !== 'Tidak' ? 'bg-red-100 text-red-600 px-3 py-1 rounded-full text-xs font-bold' : 'text-green-500 text-sm font-medium'}">
+                            ${r.cheat}
+                        </span>
+                    </td>
+                `;
+                body.appendChild(row);
+            });
+        }
+
+        function logoutAdmin() {
+            document.getElementById('adminView').classList.add('hidden');
+            document.getElementById('homeView').classList.remove('hidden');
+        }
+
+        function startExam() {
+            const name = document.getElementById('studentName').value.trim();
+            const cls = document.getElementById('studentClass').value.trim();
+            
+            if (!name || !cls) {
+                alert('Silakan isi Nama dan Kelas terlebih dahulu.');
+                return;
+            }
+            
+            document.getElementById('homeView').classList.add('hidden');
+            document.getElementById('examView').classList.remove('hidden');
+            document.getElementById('displayIdentity').innerText = `${name} | ${cls}`;
+            
+            startTimer();
+            renderQuestion();
+            renderGrid();
+        }
+
+        function startTimer() {
+            timerInterval = setInterval(() => {
+                timeRemaining--;
+                const m = Math.floor(timeRemaining / 60);
+                const s = timeRemaining % 60;
+                document.getElementById('timerText').innerText = `${m}:${s.toString().padStart(2, '0')}`;
+                
+                if (timeRemaining < 300) {
+                    document.getElementById('timerDisplay').classList.add('timer-warning');
+                }
+                
+                if (timeRemaining <= 0) {
+                    clearInterval(timerInterval);
+                    submitExam();
+                }
+            }, 1000);
+        }
+
+        window.onblur = () => {
+            if (!document.getElementById('examView').classList.contains('hidden')) {
+                cheatCount++;
+            }
+        };
+
+        function renderQuestion() {
+            const q = questions[currentIdx];
+            document.getElementById('questionNumberLabel').innerText = (currentIdx + 1).toString().padStart(2, '0');
+            document.getElementById('questionTypeLabel').innerText = q.type === 'pg' ? 'Pilihan Ganda' : 'Uraian';
+            document.getElementById('questionText').innerText = q.text;
+
+            const optBox = document.getElementById('optionsContainer');
+            const essBox = document.getElementById('essayContainer');
+
+            if (q.type === 'pg') {
+                optBox.classList.remove('hidden');
+                essBox.classList.add('hidden');
+                optBox.innerHTML = '';
+                q.options.forEach((opt, i) => {
+                    const active = answers[currentIdx] === i;
+                    const btn = document.createElement('button');
+                    btn.className = `w-full text-left p-6 rounded-3xl border-2 transition-all font-bold text-lg flex items-center gap-4 ${active ? 'border-blue-500 bg-blue-50 text-blue-800' : 'border-slate-100 hover:border-blue-200 bg-white text-slate-600'}`;
+                    btn.innerHTML = `<div class="w-4 h-4 rounded-full border-4 ${active ? 'border-blue-500 bg-white' : 'border-slate-200'}"></div> ${opt}`;
+                    btn.onclick = () => { 
+                        answers[currentIdx] = i; 
+                        renderQuestion(); 
+                        renderGrid(); 
+                    };
+                    optBox.appendChild(btn);
+                });
+            } else {
+                optBox.classList.add('hidden');
+                essBox.classList.remove('hidden');
+                const area = document.getElementById('essayInput');
+                area.value = answers[currentIdx] || '';
+                area.oninput = (e) => { 
+                    answers[currentIdx] = e.target.value; 
+                    renderGrid(); 
+                };
+            }
+
+            document.getElementById('prevBtn').disabled = currentIdx === 0;
+            const isLast = currentIdx === questions.length - 1;
+            document.getElementById('nextBtn').classList.toggle('hidden', isLast);
+            document.getElementById('finishBtn').classList.toggle('hidden', !isLast);
+            
+            document.getElementById('doubtBtn').className = `px-8 py-5 rounded-[1.5rem] font-bold transition-all ${doubtStatus[currentIdx] ? 'bg-yellow-400 text-yellow-900 border-yellow-500 scale-105' : 'bg-yellow-100 text-yellow-700 border-transparent'}`;
+        }
+
+        function markDoubt() {
+            doubtStatus[currentIdx] = !doubtStatus[currentIdx];
+            renderQuestion();
+            renderGrid();
+        }
+
+        function nextQuestion() { 
+            if (currentIdx < questions.length - 1) { 
+                currentIdx++; 
+                renderQuestion(); 
+            } 
+        }
+        
+        function prevQuestion() { 
+            if (currentIdx > 0) { 
+                currentIdx--; 
+                renderQuestion(); 
+            } 
+        }
+
+        function renderGrid() {
+            const grid = document.getElementById('questionGrid');
+            grid.innerHTML = '';
+            questions.forEach((_, i) => {
+                let status = 'number-unanswered';
+                if (answers[i] !== null && answers[i] !== '') status = 'number-answered';
+                if (doubtStatus[i]) status = 'number-doubt';
+                if (i === currentIdx) status += ' number-active';
+                
+                const box = document.createElement('div');
+                box.className = `number-box ${status}`;
+                box.innerText = i + 1;
+                box.onclick = () => { 
+                    currentIdx = i; 
+                    renderQuestion(); 
+                    toggleGrid(false); 
+                };
+                grid.appendChild(box);
+            });
+        }
+
+        function toggleGrid(force) {
+            const grid = document.getElementById('questionGrid');
+            if (force === false) grid.classList.add('hidden');
+            else grid.classList.toggle('hidden');
+        }
+
+        function confirmFinish() {
+            document.getElementById('finishModal').classList.remove('hidden');
+        }
+
+        function submitExam() {
+            clearInterval(timerInterval);
+            let pgCorrect = 0;
+            let urScore = 0;
+
+            questions.forEach((q, i) => {
+                if (q.type === 'pg') {
+                    if (answers[i] === q.answer) pgCorrect++;
+                } else {
+                    const ans = (answers[i] || '').toLowerCase();
+                    const hits = q.keywords.filter(k => ans.includes(k)).length;
+                    if (hits >= 2) urScore += 4;
+                    else if (hits >= 1) urScore += 2;
+                    else if (ans.length > 5) urScore += 1;
+                }
+            });
+
+            const scorePG = (pgCorrect / 40) * 100;
+            const scoreUR = (urScore / 20) * 100;
+            const final = Math.round((scorePG * 0.7) + (scoreUR * 0.3));
+
+            const res = {
+                name: document.getElementById('studentName').value,
+                class: document.getElementById('studentClass').value,
+                score: final,
+                time: new Date().toLocaleString('id-ID'),
+                cheat: cheatCount > 0 ? `Ya (${cheatCount})` : 'Tidak'
+            };
+
+            examResults.push(res);
+            localStorage.setItem('usp_results_v1', JSON.stringify(examResults));
+
+            document.getElementById('examView').classList.add('hidden');
+            document.getElementById('finishModal').classList.add('hidden');
+            document.getElementById('resultView').classList.remove('hidden');
+            document.getElementById('resultName').innerText = res.name;
+            document.getElementById('finalScore').innerText = final;
+            document.getElementById('motivationText').innerText = final >= 75 ? "Hasil yang sangat membanggakan!" : "Jangan berkecil hati, mari terus belajar dengan giat.";
+        }
+
+        function downloadExcel() {
+            if (examResults.length === 0) return alert('Tidak ada data untuk diunduh.');
+            const ws = XLSX.utils.json_to_sheet(examResults);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Rekap Nilai");
+            XLSX.writeFile(wb, "Rekap_Nilai_Pancasila.xlsx");
+        }
+
+        // Handle Enter key on password input
+        document.getElementById('adminPass').addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') {
+                loginAdmin();
+            }
+        });
+    </script>
+</body>
+</html>
